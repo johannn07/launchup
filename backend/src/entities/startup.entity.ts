@@ -24,6 +24,7 @@ import { ReadinessEvaluation } from './readiness-evaluation.entity';
 import { Sector } from './enums/sector.enum';
 import { BusinessModel } from './enums/business-model.enum';
 import type { SummaryVerdict } from '../ai/summary-verdict';
+import type { ApplicationRanking } from '../startup/application-ranking';
 
 @Entity({ tableName: 'startups' })
 export class Startup {
@@ -80,6 +81,10 @@ export class Startup {
    */
   @Property({ persist: false, nullable: true })
   summaryVerdict?: SummaryVerdict;
+
+  /** Pending review order, set by `StartupService.attachApplicationRanking`. Never stored. */
+  @Property({ persist: false, nullable: true })
+  applicationRanking?: ApplicationRanking;
 
   @ManyToMany(() => User, undefined, { deleteRule: 'cascade' })
   mentors = new Collection<User>(this);
