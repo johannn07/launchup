@@ -8,6 +8,7 @@ Chronological, oldest first. Sessions older than the last three are compressed t
 
 Cross-session gotchas. These cost real time when rediscovered.
 
+- **Cloud sessions cannot open John's PC folder** (Remote Control lists it `not_available`). Hand work over as patches: `git am <file>`, then `git commit --amend --no-edit --reset-author` (`git am` has no `--reset-author`). John pushes from the PC.
 - **Never run `pnpm build` while `pnpm dev` is watching.** Both write `dist/`; the race leaves the server unable to resolve its own modules. `pnpm test` is safe (ts-jest doesn't touch `dist/`).
 - **Green mocked tests have repeatedly coexisted with broken reality here.** The boot-time embedding backfill failed on every startup; deleting `TierConfig.weights` broke `seed-dummy.ts` so `pnpm dev` wouldn't compile — both with a green suite. Exercise the real path: `preview_start` + `preview_logs`, or `NestFactory.createApplicationContext`. Run SQL against Neon inside `begin`/`rollback`.
 - **Gemini free tier: 20 generation calls/day on `gemini-3.6-flash`, window resets at midnight US Pacific — 15:00 PH during US daylight time, 16:00 from 2026-11-01 until 2027-03-14** — the app computes it (`ai/quota-window.ts`); never hard-code the hour. A run started before the reset draws on the *previous* window. One UI generation fans out into several calls — budget 3–5/day, not 20. 429s surface in the backend terminal, not the browser. Embedding has a separate 100/min quota.
@@ -35,7 +36,7 @@ Cross-session gotchas. These cost real time when rediscovered.
 - **A property assigned onto a MikroORM entity is dropped by its serialization.** `Object.assign(level, { rubric })` then returning the entity gives a route that answers *without* `rubric`, while a unit test stubbing `findAll` with plain objects passes. Same shape as the `populate` note above: the mock cannot see the serializer. Return an explicit projection, and check the live endpoint before believing the test.
 - **The same-origin `/api` proxy authenticates bare fetches.** `routes/api/[...path]/+server.ts` swaps the httpOnly `Access` cookie for a Bearer header, so a `fetch('/api/...')` with no headers *is* authenticated. Any diagnosis of the form "this caller sends no credentials, so guarding the route will break it" must be re-checked against this — one such warning in `TODO_CHECKLIST.md` had been stale since `5a453d2`.
 - **`JSON.stringify(obj, replacerArray)` filters keys at EVERY level, including the root.** A guard comparing `{1: {...}, 2: {...}}` this way strips `1` and `2` and compares `{}` to `{}` — it passes for correct and corrupted data alike. Another instance of *a check that cannot fail is not a check*; use a recursive sorted-key canonicaliser, and prove the comparator rejects a deliberately wrong value before trusting it.
-- **Neon holds three startups, not two.** 1 AgroLink and 2 MediSync (both rated, both measurement ground truth), plus **5 "Tindahanap", PENDING and unrated** — created through the apply flow during the 2026-08-22 OCR session. Earlier notes saying "exactly two startups and both are rated" are stale. Startup 5's real summary scores `ratio 1.000` (not flagged), which makes it a usable balanced control.
+- **Neon holds 28 startups (2026-12-07), after 17 test startups were deleted.** 1 AgroLink and 2 MediSync are rated and are measurement ground truth; 5 Tindahanap is pending and unrated, and its summary scores `ratio 1.000`, a usable balanced control. The rest are user-study teams and test entries ("Test" 64 kept on purpose).
 - **`node -e "..."` cannot be given `--flag=value` arguments** — node parses them as its own options and exits. Probing a harness that reads `process.argv` needs a real script file.
 - **A doc patch can corrupt line terminators invisibly.** A newline substitution ran twice on the same text — joined with CRLF, then every LF expanded to CRLF again — giving CR+CRLF, invisible in the editor and in `git diff`. Surfaced only by a diffstat far larger than the edit justified, then `file` reporting "CRLF, CR line terminators." Treat an oversized diffstat as a signal, not noise.
 - **Playwright MCP refuses `file:` URLs and writes only inside the repo root.** Serve a scratch page over `http://127.0.0.1` instead, and clean `.playwright-mcp/` afterward — it is not gitignored.
@@ -441,66 +442,11 @@ Frontend only, merged and pushed: `design/landing-taste-pass` (`/`, `/legal/*`) 
 
 ---
 
-## 2026-10-31 → 11-01 — app shell, `/startups`, unused pages
+## Compressed — 2026-10-31 → 11-01 (app shell, `/startups`, unused pages)
 
-Frontend only, zero Gemini calls. Everything merged to `master` and pushed (`bb009bd`).
+Frontend only, merged and pushed (`bb009bd`, `b280328`, `c5e2318`, `c6ccfa7`). App shell on the landing's 72rem frame with one document scroller and a sticky header; `/startups` search and count fixes; `/startups/[id]/pending` and `/dashboard` deleted; Progress moved to the fifth Overview tab, then rebuilt (radar matched by type, roadblocks no longer cut or crashing, cache keyed by startup), reordered and made collapsible. A `/apply` redesign was discarded: John chose editing in the pop-up (TODO §3). Unlinked but kept: `/analytics`, `/cohorts`, `/objectives`.
 
-| Branch | Change | Verified |
-|---|---|---|
-| `docs/taste-skill-rule` | CLAUDE.md: load the taste skill for every UI change | — |
-| `design/app-general-taste-pass` | App header and content on the landing's 72rem frame. The app scrolls the document: brand.css reserves the document gutter, so the old inner scroller drew a second bar and moved the logo 5px between short and long pages. Header sticky, mobile menu overlays, header border darkens on scroll (IntersectionObserver; the old listener watched a container that never scrolled). `/startups`: search icon sat on the text (brand padding beat `pl-10`), legend counts removed (the tabs show them), "0 / 2" spacing | Playwright as the seeded founder, 1440 and 375: frame 139–1291 on `/`, `/startups`, `/apply`; one scroller; border toggles |
-| `chore/remove-orphan-routes` | Deleted `/startups/[id]/pending` (no link since 2026-09-17) and `/dashboard` (dev-only preview) | `svelte-check` 110, unchanged |
-| `feat/progress-report-nav`, then `feat/progress-in-overview` | Progress re-enabled, then moved to the fifth Overview tab (`/startups/[id]/overview/progress-report`) at John's request | Live on MediSync: Overview active, Progress tab active, seven sections render |
-
-### `/apply`
-
-A redesign was built, shown, then discarded: `/apply` is the old full-page form. Its
-only link is the pop-up's "Edit application" for waitlisted startups; without an id it
-is reachable by URL only. John's call: edit inside the pop-up instead (TODO §3, with his
-field decisions). Dummy startup 65 (waitlisted, owned by `founder.medisync`, on the
-shared Neon DB, which also holds 19 non-demo accounts) was created to view the edit
-mode and is kept for that work.
-
-### Unused-page audit (John decides each)
-
-Unlinked: `/analytics`, `/cohorts` (no backend; TODO §3), `/objectives` (Manager-only
-build status, works). Deleted: `/pending`, `/dashboard`. Re-enabled: Progress.
-`/manager-login` has no visible link; reached by redirect from `/admin`.
-
-### Progress report pass (`design/progress-report`, merged and pushed `b280328`)
-
-Data fixes as well as layout: the radar paired levels with a hardcoded label list by
-index (now matched by type, canonical order, scale from 0); short-term next steps
-included the long-term ones; statuses were numbers; descriptions were cut at 100
-characters and only three roadblocks showed; an unassigned roadblock would crash the
-page (`assignee: null`); the query key ignored the startup id, so another startup's
-cached report could show for an hour. Sections renumbered I-VI. The Overview grid now
-has an explicit mobile column, so its tables scroll inside their box on every tab.
-Verified at 1440 and 375 on MediSync; `svelte-check` 110 → 108. **Not tested:** the
-PDF download (it saves a file).
-
-Then, at John's request: sections reordered (chart, RNA, RNS short, RNS long,
-initiatives, risks) and made collapsible with item counts and Expand/Collapse all;
-the PDF export opens every section for the capture (`c5e2318`). Overview tabs
-reordered General, Capsule Proposal, Progress, Members, Elevate
-(`feat/overview-tab-order`, `c6ccfa7`, stacked on the report branch).
-
-### Still open
-- After the founder's session expired, signing in went to `/startups` instead of the
-  `redirectTo` page. Seen once, not investigated.
-- `backup/pre-split-2026-09-04` is unmerged on purpose: its work reached `master` as
-  PRs #47–#50 with rewritten commits.
-- The app stops preview servers when a turn ends; the dev servers were restarted
-  several times from `.claude/launch.json`.
-
-### Next step
-
-1. **Redeploy the frontend**; `master` is pushed.
-2. **The pop-up edit work** (TODO §3), on its own branch, using startup 65; delete
-   it afterwards.
-3. Continue the app design pass: `/applications`, `/account/*`, then the remaining
-   per-startup pages. Two MediSync initiatives under different steps both show #53;
-   per-step numbering looks stale for that data.
+**Still open from it:** after a session expired, sign-in went to `/startups` instead of `redirectTo` (seen once); the Progress PDF download is untested; two MediSync initiatives under different steps both show #53; `backup/pre-split-2026-09-04` stays unmerged on purpose; the design pass still owes `/applications`, `/account/*` and the per-startup pages.
 
 ---
 
@@ -571,3 +517,34 @@ Report: pitchdemo could not scan JPGs or PDFs. Backend, `/api` proxy, auth and G
 - **Still open:** WebP is always refused (no dimension reader for it), and the contrast check measures byte entropy of the file's last 4 KB, which clean PNGs can fail.
 
 Both merged to `master` and pushed 2026-11-16. Gates: backend 558/558, `tsc` clean.
+
+---
+
+## 2026-12-06 → 12-07 — live test, application answers, ranking
+
+Read-only test of the live site (Vercel + Render), then data cleanup and two features. Built in the cloud, applied on John's PC as patches.
+
+| Work | Result |
+|---|---|
+| Live test | Login, lists, proposal parsing and AI quota work. Four findings recorded in TODO (below) |
+| Test data | 17 startups deleted at John's choice (five "tba", eleven waitlisted duplicates, dummy 65); 45 → 28. Backups in the scratchpad only |
+| PR #71: Manager sees application answers | `GET /startups/:id/application-answers`; calculator stages and URAT answers by dimension in the Pending and Waitlisted dialogs. Level tiles removed at John's request |
+| PR #72: pending ranking | Technology level, then URAT answers, then id. Commercialization dropped from cards and ranking |
+| Option 3: pre-fill the mentor's first rating | Skipped by John; built up to the mapping on a cloud branch, not pushed |
+| `BantayBaha` sample proposal | Image-only, handwritten-style PDF for John to test proposal reading |
+
+Both PRs merged and deployed 2026-12-07; backend 573/573; verified live (PondSense rank 1; the other 8 pending tie on no answers).
+
+### Found (all in TODO)
+- **Why answers were invisible:** saved at apply time, read by nothing. URAT scores are all 1 (§4), so they cannot rank.
+- **SRS FR-1.2-05 is false:** the calculator sets no readiness score (§3, open decision).
+- **Calculator formulas:** technology levels 2–3 unreachable, Technology ignored above 5; commercialization rewards exactly Team stage 2 (§2).
+- **The Vision prompt asks Gemini to invent missing fields** (§2). Fix before any 3c accuracy run.
+- **Another startup's URL shows an empty form** instead of a refusal; the API's 403 is correct (§2).
+- **Live object storage fails its connection test**, so File questions cannot upload (§5, cause unconfirmed).
+- **Next steps took 107 s** against a possible 60 s Vercel function limit (§5, unverified).
+- 16 of 17 scored startups are Early.
+
+### Next step
+1. Check Supabase and Vercel's function timeout (§5); both are settings, not code.
+2. Decide FR-1.2-05: amend the SRS or build the calculator mapping (§3).
