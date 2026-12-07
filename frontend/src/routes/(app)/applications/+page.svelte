@@ -271,7 +271,7 @@
     if ($queries[0].isSuccess) {
       if ($queries[0].data.length > 0) {
         if (selectedTab === 'pending') {
-          // Ranked by the backend from calculator levels and URAT answers.
+          // Ranked by the backend from technology level and URAT answers.
           applicants = $queries[0].data
             .filter((applicant: any) => applicant.qualificationStatus === 1)
             .sort(
@@ -358,7 +358,7 @@
     <div class="space-y-4">
       {#if selectedTab === 'pending' && applicants.length > 1}
         <p class="text-sm text-muted-foreground">
-          Highest calculator levels first, then the most complete URAT.
+          Highest technology level first, then the most complete URAT.
         </p>
       {/if}
       {#if applicants.length > 0}

@@ -73,9 +73,6 @@
               <span class="text-muted-foreground"
                 >Technology {ranking.technologyLevel} of 9</span
               >
-              <span class="text-muted-foreground"
-                >Commercialization {ranking.commercializationLevel} of 9</span
-              >
             {:else}
               <span class="text-muted-foreground">Calculator skipped</span>
             {/if}

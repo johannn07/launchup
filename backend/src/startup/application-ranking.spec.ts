@@ -14,7 +14,7 @@ const rankOf = (m: Map<number, { rank: number }>) =>
   [...m.entries()].sort((a, b) => a[1].rank - b[1].rank).map(([id]) => id);
 
 describe('rankApplications', () => {
-  it('puts higher calculator levels first', () => {
+  it('puts the higher technology level first', () => {
     const m = rankApplications([
       { id: 1, levels: levels(4), uratAnswered: 18 },
       { id: 2, levels: levels(5, 4), uratAnswered: 3 },
@@ -31,16 +31,30 @@ describe('rankApplications', () => {
     expect(rankOf(m)).toEqual([2, 1, 3]);
   });
 
+  it('ignores the commercialization level', () => {
+    const commercial = calculatorLevels([
+      { category: 'Technology', score: 5 },
+      { category: 'Product Development', score: 1 },
+      { category: 'Product Definition/Design', score: 1 },
+      { category: 'Competitive Landscape', score: 3 },
+      { category: 'Team', score: 2 },
+      { category: 'Go-To-Market', score: 1 },
+    ]);
+    expect(commercial.commercializationLevel).toBe(3);
+    const m = rankApplications([
+      { id: 1, levels: commercial, uratAnswered: 1 },
+      { id: 2, levels: levels(5), uratAnswered: 5 },
+    ]);
+    expect(rankOf(m)).toEqual([2, 1]);
+  });
+
   it('ranks a skipped calculator below any answered one', () => {
     const m = rankApplications([
       { id: 1, levels: null, uratAnswered: 18 },
       { id: 2, levels: levels(1), uratAnswered: 0 },
     ]);
     expect(rankOf(m)).toEqual([2, 1]);
-    expect(m.get(1)).toMatchObject({
-      technologyLevel: null,
-      commercializationLevel: null,
-    });
+    expect(m.get(1)).toMatchObject({ technologyLevel: null });
   });
 });
 
