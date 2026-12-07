@@ -24,6 +24,7 @@
   }
 
   const memberCount = getStartupMemberCount(startup);
+  const ranking = $derived(startup.applicationRanking);
 
   const badgeVariant = $derived((() => {
     if (selectedTab === 'pending') return 'pending';
@@ -64,6 +65,24 @@
             <span>{memberCount} member{memberCount > 1 ? 's' : ''}</span>
           </div>
         </div>
+
+        {#if selectedTab === 'pending' && ranking}
+          <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span class="font-semibold text-foreground">Rank {ranking.rank}</span>
+            {#if ranking.technologyLevel !== null}
+              <span class="text-muted-foreground"
+                >Technology {ranking.technologyLevel} of 9</span
+              >
+            {:else}
+              <span class="text-muted-foreground">Calculator skipped</span>
+            {/if}
+            <span class="text-muted-foreground"
+              >{ranking.uratAnswered} URAT answer{ranking.uratAnswered === 1
+                ? ''
+                : 's'}</span
+            >
+          </div>
+        {/if}
 
         <!-- Description -->
         <p class="text-sm leading-relaxed text-muted-foreground">

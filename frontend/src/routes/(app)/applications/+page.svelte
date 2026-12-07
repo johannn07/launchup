@@ -271,9 +271,14 @@
     if ($queries[0].isSuccess) {
       if ($queries[0].data.length > 0) {
         if (selectedTab === 'pending') {
-          applicants = $queries[0].data.filter(
-            (applicant: any) => applicant.qualificationStatus === 1
-          );
+          // Ranked by the backend from technology level and URAT answers.
+          applicants = $queries[0].data
+            .filter((applicant: any) => applicant.qualificationStatus === 1)
+            .sort(
+              (a: any, b: any) =>
+                (a.applicationRanking?.rank ?? Infinity) -
+                (b.applicationRanking?.rank ?? Infinity)
+            );
         } else if (selectedTab === 'waitlisted') {
           applicants = $queries[0].data.filter(
             (applicant: any) => applicant.qualificationStatus === 2
@@ -351,6 +356,11 @@
     </div>
 
     <div class="space-y-4">
+      {#if selectedTab === 'pending' && applicants.length > 1}
+        <p class="text-sm text-muted-foreground">
+          Highest technology level first, then the most complete URAT.
+        </p>
+      {/if}
       {#if applicants.length > 0}
         {#each applicants as applicant}
           <StartupCard

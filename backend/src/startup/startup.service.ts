@@ -20,6 +20,7 @@ import { QualificationStatus } from 'src/entities/enums/qualification-status.enu
 import { CalculatorQuestionAnswer } from 'src/entities/calculator-question-answer.entity';
 import { CalculatorCategory } from 'src/entities/enums/calculator-category.enum';
 import { calculatorLevels, CalculatorLevels } from './calculator-levels';
+import { rankApplications } from './application-ranking';
 import { StartupReadinessLevel } from 'src/entities/startup-readiness-level.entity';
 import { StartupRNA } from 'src/entities/rna.entity';
 import { CapsuleProposal } from 'src/entities/capsule-proposal.entity';
@@ -171,8 +172,50 @@ export class StartupService {
     );
 
     await this.attachSummaryVerdicts(t);
+    await this.attachApplicationRanking(t);
 
     return t;
+  }
+
+  /** Review order for pending applications, from their calculator and URAT answers. */
+  async attachApplicationRanking(startups: Startup[]): Promise<void> {
+    const pending = startups.filter(
+      (s) => s.qualificationStatus === QualificationStatus.PENDING,
+    );
+    if (!pending.length) return;
+    const ids = pending.map((s) => s.id);
+
+    // Two queries for the whole list rather than one per startup.
+    const [calculator, urat] = await Promise.all([
+      this.em.find(
+        CalculatorQuestionAnswer,
+        { startup: { $in: ids } },
+        { populate: ['question'] },
+      ),
+      this.em.find(UratQuestionAnswer, { startup: { $in: ids } }),
+    ]);
+
+    const ranking = rankApplications(
+      pending.map((s) => {
+        const chosen = calculator.filter((a) => a.startup.id === s.id);
+        return {
+          id: s.id,
+          levels: chosen.length
+            ? calculatorLevels(
+                chosen.map((a) => ({
+                  category: a.question.category,
+                  score: a.question.score,
+                })),
+              )
+            : null,
+          uratAnswered: urat.filter(
+            (a) => a.startup.id === s.id && a.response?.trim(),
+          ).length,
+        };
+      }),
+    );
+
+    for (const s of pending) s.applicationRanking = ranking.get(s.id);
   }
 
   async getStartupById(startupId: number): Promise<Startup | null> {
