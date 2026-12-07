@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Button } from '$lib/components/ui/button/index.js';
+  import ApplicationAnswers from './ApplicationAnswers.svelte';
   import SummaryToneBadge from './SummaryToneBadge.svelte';
   import PendingSummary from './PendingSummary.svelte';
   import * as Dialog from '$lib/components/ui/dialog';
@@ -262,6 +263,10 @@
               </div>
             {/if}
           </div>
+        </div>
+
+        <div class="mt-8">
+          <ApplicationAnswers startupId={startup.id} />
         </div>
 
         <!-- Action Buttons -->
