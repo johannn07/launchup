@@ -18,6 +18,8 @@ import { ReadinessLevel } from 'src/entities/readiness-level.entity';
 import { UratQuestionAnswer } from 'src/entities/urat-question-answer.entity';
 import { QualificationStatus } from 'src/entities/enums/qualification-status.enum';
 import { CalculatorQuestionAnswer } from 'src/entities/calculator-question-answer.entity';
+import { CalculatorCategory } from 'src/entities/enums/calculator-category.enum';
+import { calculatorLevels, CalculatorLevels } from './calculator-levels';
 import { StartupReadinessLevel } from 'src/entities/startup-readiness-level.entity';
 import { StartupRNA } from 'src/entities/rna.entity';
 import { CapsuleProposal } from 'src/entities/capsule-proposal.entity';
@@ -1299,111 +1301,61 @@ export class StartupService {
     return technologyLevel;
   }
 
-  private async calculateLevels(startupId: number): Promise<{
-    technologyLevel: number;
-    commercializationLevel: number;
-    technologyScore: number;
-    productDevelopment: number;
-    productDefinition: number;
-    competitiveLandscape: number;
-    team: number;
-    goToMarket: number;
-    supplyChain: number;
-  }> {
-    const calculatorAnswers = await this.em.find(
+  private async calculateLevels(startupId: number): Promise<CalculatorLevels> {
+    const answers = await this.em.find(
       CalculatorQuestionAnswer,
-      {
-        startup: startupId,
-      },
-      {
-        populate: ['question'],
-      },
+      { startup: startupId },
+      { populate: ['question'] },
     );
+    return calculatorLevels(
+      answers.map((a) => ({ category: a.question.category, score: a.question.score })),
+    );
+  }
 
-    let technologyLevel = 1;
-    let commercializationLevel = 1;
-    let technologyScore = 0;
-    let productDevelopment = 0;
-    let productDefinition = 0;
-    let competitiveLandscape = 0;
-    let team = 0;
-    let goToMarket = 0;
-    let supplyChain = 0;
+  /** What the founder entered in the URAT and calculator steps, for review. */
+  async getApplicationAnswers(startupId: number) {
+    const [urat, calculator] = await Promise.all([
+      this.em.find(
+        UratQuestionAnswer,
+        { startup: startupId },
+        { populate: ['uratQuestion'], orderBy: { uratQuestion: { id: 'ASC' } } },
+      ),
+      this.em.find(
+        CalculatorQuestionAnswer,
+        { startup: startupId },
+        { populate: ['question'], orderBy: { question: { id: 'ASC' } } },
+      ),
+    ]);
 
-    for (const answer of calculatorAnswers) {
-      const question = answer.question;
-      const category = question.category.toLowerCase();
-
-      if (category === 'technology') {
-        technologyScore += question.score;
-      } else if (category === 'product development') {
-        productDevelopment += question.score;
-      } else if (category === 'product definition/design') {
-        productDefinition += question.score;
-      } else if (category === 'competitive landscape') {
-        competitiveLandscape += question.score;
-      } else if (category === 'team') {
-        team += question.score;
-      } else if (category === 'go-to-market') {
-        goToMarket += question.score;
-      } else if (category === 'manufacturing/supply chain') {
-        supplyChain += question.score;
-      }
-    }
-
-    if (technologyScore >= 4) technologyLevel = 4;
-    if (technologyScore >= 5) technologyLevel = 5;
-    if (productDevelopment >= 2 && productDefinition >= 3) technologyLevel = 6;
-    if (productDevelopment >= 3) technologyLevel = 7;
-    if (productDevelopment >= 4) technologyLevel = 8;
-    if (productDevelopment >= 5) technologyLevel = 9;
-
-    if (competitiveLandscape >= 1 && team >= 1) commercializationLevel = 1;
-    if (competitiveLandscape >= 2 && team === 2) commercializationLevel = 2;
-    if (
-      productDevelopment >= 1 &&
-      productDefinition >= 1 &&
-      competitiveLandscape >= 3 &&
-      team >= 2 &&
-      goToMarket >= 1
-    ) {
-      commercializationLevel = 3;
-    }
-    if (
-      productDefinition >= 2 &&
-      competitiveLandscape >= 4 &&
-      team >= 2 &&
-      goToMarket >= 2 &&
-      supplyChain >= 1
-    ) {
-      commercializationLevel = 4;
-    }
-    if (
-      productDefinition >= 4 &&
-      competitiveLandscape >= 5 &&
-      team >= 3 &&
-      goToMarket >= 3 &&
-      supplyChain >= 2
-    ) {
-      commercializationLevel = 5;
-    }
-    if (productDefinition >= 5 && team >= 4 && goToMarket >= 4) {
-      commercializationLevel = 6;
-    }
-    if (team >= 4 && supplyChain >= 3) commercializationLevel = 7;
-    if (team >= 5 && supplyChain >= 4) commercializationLevel = 8;
-    if (team >= 5 && supplyChain >= 5) commercializationLevel = 9;
+    // Null when the calculator was skipped, so the UI does not show level 1 as a result.
+    const levels = calculator.length
+      ? calculatorLevels(
+          calculator.map((a) => ({ category: a.question.category, score: a.question.score })),
+        )
+      : null;
+    const order = Object.values(ReadinessType);
+    const categoryOrder = Object.values(CalculatorCategory) as string[];
 
     return {
-      technologyLevel,
-      commercializationLevel,
-      technologyScore,
-      productDevelopment,
-      productDefinition,
-      competitiveLandscape,
-      team,
-      goToMarket,
-      supplyChain,
+      urat: urat
+        .map((a) => ({
+          readinessType: a.uratQuestion.readinessType,
+          question: a.uratQuestion.question,
+          response: a.response,
+        }))
+        // Stable sort keeps question order within a dimension.
+        .sort((a, b) => order.indexOf(a.readinessType) - order.indexOf(b.readinessType)),
+      calculator: calculator
+        .map((a) => ({
+          category: a.question.category,
+          statement: a.question.question,
+          stage: a.question.score,
+        }))
+        .sort((a, b) => categoryOrder.indexOf(a.category) - categoryOrder.indexOf(b.category)),
+      levels: levels && {
+        technologyLevel: levels.technologyLevel,
+        commercializationLevel: levels.commercializationLevel,
+      },
     };
   }
 

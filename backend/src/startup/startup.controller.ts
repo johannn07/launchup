@@ -227,6 +227,15 @@ export class StartupController {
     return await this.startupService.getStartupById(startupId);
   }
 
+  @Get(':startupId/application-answers')
+  async getApplicationAnswers(
+    @Param('startupId', ParseIntPipe) startupId: number,
+    @Req() req: any,
+  ) {
+    await this.startupService.assertCanAccessStartup(startupId, req.user);
+    return await this.startupService.getApplicationAnswers(startupId);
+  }
+
   @Get(':startupId/calculator-final-scores')
   async getCalculatorFinalScores(
     @Param('startupId', ParseIntPipe) startupId: number,
