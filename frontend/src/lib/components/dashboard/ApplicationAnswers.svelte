@@ -11,7 +11,6 @@
   type Answers = {
     urat: { readinessType: string; question: string; response: string }[];
     calculator: { category: string; statement: string; stage: number }[];
-    levels: { technologyLevel: number; commercializationLevel: number } | null;
   };
 
   let { startupId }: { startupId: number } = $props();
@@ -46,14 +45,9 @@
 </script>
 
 <section class="mb-6 rounded-lg border border-border p-4">
-  <h3 class="mb-1 text-lg font-semibold text-foreground">
+  <h3 class="mb-4 text-lg font-semibold text-foreground">
     Application answers
   </h3>
-  <p class="mb-4 text-sm text-muted-foreground">
-    What the founder entered in the URAT and technology and commercialization
-    steps.
-  </p>
-
   {#if failed}
     <div class="flex flex-wrap items-center gap-3">
       <p class="text-sm text-destructive">Could not load the answers.</p>
@@ -72,33 +66,6 @@
       they were saved.
     </p>
   {:else}
-    {#if answers.levels}
-      <div class="mb-4 grid gap-3 sm:grid-cols-2">
-        <div class="bg-muted/50 rounded-lg p-3">
-          <p class="text-xs text-muted-foreground">
-            Technology level (calculator)
-          </p>
-          <p class="text-2xl font-semibold text-foreground">
-            {answers.levels.technologyLevel}
-            <span class="ml-1 text-sm font-normal text-muted-foreground"
-              >of 9</span
-            >
-          </p>
-        </div>
-        <div class="bg-muted/50 rounded-lg p-3">
-          <p class="text-xs text-muted-foreground">
-            Commercialization level (calculator)
-          </p>
-          <p class="text-2xl font-semibold text-foreground">
-            {answers.levels.commercializationLevel}
-            <span class="ml-1 text-sm font-normal text-muted-foreground"
-              >of 9</span
-            >
-          </p>
-        </div>
-      </div>
-    {/if}
-
     {#if answers.calculator.length}
       <details class="mb-3 rounded-lg border border-border" open>
         <summary
